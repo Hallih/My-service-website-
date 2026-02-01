@@ -19,3 +19,97 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>نحن الحل - خدمات يومية</title>
+<style>
+body { font-family: Arial, sans-serif; background: #f7f7f7; margin:0; padding:0;}
+.container { max-width: 600px; margin: 50px auto; background: #fff; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);}
+h1 { text-align:center; color: #2c3e50;}
+input, textarea, button { width: 100%; padding: 12px; margin: 10px 0; border-radius: 6px; border:1px solid #ccc; font-size: 16px;}
+button { background: #27ae60; color: white; border: none; cursor: pointer; font-weight: bold;}
+button:hover { background: #219150;}
+#response { background: #f0f0f0; padding: 12px; border-radius: 6px; min-height: 50px; margin-top: 10px;}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>نحن الحل</h1>
+  <p style="text-align:center;">خدمات يومية لكل احتياجاتك: تصليح، تنظيف، توصيل… إلخ</p>
+  <input type="text" id="service" placeholder="ما الخدمة التي تريد؟">
+  <textarea id="details" placeholder="صف طلبك بالتفصيل"></textarea>
+  <button onclick="requestService()">أرسل الطلب</button>
+  <div id="response"></div>
+</div>
+
+<script>
+async function requestService() {
+    const service = document.getElementById('service').value;
+    const details = document.getElementById('details').value;
+    const responseDiv = document.getElementById('response');
+    responseDiv.innerHTML = "جاري المعالجة...";
+
+    try {
+        const res = await fetch('/api/request', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ service, details })
+        });
+        const data = await res.json();
+        responseDiv.innerHTML = data.reply;
+    } catch (err) {
+        responseDiv.innerHTML = "حدث خطأ، حاول مرة أخرى.";
+        console.error(err);
+    }
+}
+</script>
+</body>
+</html>
+import express from 'express';
+import fetch from 'node-fetch';
+import bodyParser from 'body-parser';
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+const app = express();
+app.use(bodyParser.json());
+app.use(express.static('public')); // مجلد index.html
+
+app.post('/api/request', async (req, res) => {
+    const { service, details } = req.body;
+
+    const prompt = `أنت مساعد ذكي باسم "نحن الحل". المستخدم يريد خدمة: ${service}. التفاصيل: ${details}. قدم له أفضل اقتراح لتنفيذ الخدمة بطريقة عملية ولطيفة.`
+
+    try {
+        const aiRes = await fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`
+            },
+            body: JSON.stringify({
+                model: "gpt-4",
+                messages: [{ role: "user", content: prompt }],
+                max_tokens: 300
+            })
+        });
+
+        const aiData = await aiRes.json();
+        const reply = aiData.choices[0].message.content;
+
+        res.json({ reply });
+    } catch (err) {
+        console.error(err);
+        res.json({ reply: "حدث خطأ، حاول مرة أخرى." });
+    }
+});
+
+const PORT = 3000;
+app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
+npm init -y
+npm install express node-fetch body-parser dotenv
+node server.js
